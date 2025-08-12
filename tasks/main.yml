@@ -1,49 +1,218 @@
-- name: Install build dependencies (server and client)
-  ansible.builtin.package:
+---
+- name: Fail if neither server nor client installation is enabled
+  fail:
+    msg: "You must set either ludus_adaptix_c2_install_server or ludus_adaptix_c2_install_client to true"
+  when: not ludus_adaptix_c2_install_server and not ludus_adaptix_c2_install_client
+
+- name: Update package cache
+  apt:
+    update_cache: yes
+
+- name: Install base dependencies
+  apt:
     name:
-      - git
-      - mingw-w64
+      - gcc
+      - g++
+      - build-essential
       - make
-      - ca-certificates
-  become: true
+      - mingw-w64
+      - g++-mingw-w64
+    state: present
 
-- name: Clone Adaptix C2 repository
-  ansible.builtin.git:
+- name: Install client-specific dependencies
+  apt:
+    name: "{{ ludus_adaptix_c2_client_deps }}"
+    state: present
+  when: ludus_adaptix_c2_install_client
+
+- name: Create build directory
+  file:
+    path: /opt/adaptix_build
+    state: directory
+    mode: '0755'
+
+- name: Create install directory
+  file:
+    path: /opt/adaptix
+    state: directory
+    mode: '0755'
+
+- name: Check if correct Go version is installed
+  command: /usr/local/go/bin/go version
+  register: go_version_check
+  failed_when: false
+  changed_when: false
+
+- name: Install Go {{ ludus_adaptix_c2_go_version }}
+  block:
+    - name: Download Go {{ ludus_adaptix_c2_go_version }}
+      get_url:
+        url: "https://go.dev/dl/go{{ ludus_adaptix_c2_go_version }}.linux-amd64.tar.gz"
+        dest: "/tmp/go{{ ludus_adaptix_c2_go_version }}.linux-amd64.tar.gz"
+        mode: '0644'
+
+    - name: Remove existing Go installation
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/go
+        - /usr/local/bin/go
+
+    - name: Extract Go {{ ludus_adaptix_c2_go_version }}
+      unarchive:
+        src: "/tmp/go{{ ludus_adaptix_c2_go_version }}.linux-amd64.tar.gz"
+        dest: /usr/local
+        remote_src: yes
+
+    - name: Create Go symlink
+      file:
+        src: /usr/local/go/bin/go
+        dest: /usr/local/bin/go
+        state: link
+
+    - name: Clean up Go download
+      file:
+        path: "/tmp/go{{ ludus_adaptix_c2_go_version }}.linux-amd64.tar.gz"
+        state: absent
+  when: go_version_check.rc != 0 or ludus_adaptix_c2_go_version not in go_version_check.stdout
+
+- name: Clone AdaptixC2 repository
+  git:
     repo: https://github.com/Adaptix-Framework/AdaptixC2.git
-    dest: /opt/adaptix
+    dest: /opt/adaptix_build/AdaptixC2
     version: "{{ ludus_adaptix_c2_version }}"
-    single_branch: true
-    force: true
-  become: true
-  register: git_clone_result
-  ignore_errors: true
+    force: yes
 
-- name: Fix git ownership issue if needed
-  ansible.builtin.command:
-    cmd: git config --global --add safe.directory /opt/adaptix
-  become: true
-  when:
-    - git_clone_result is failed
-    - "'fatal: detected dubious ownership in repository' in git_clone_result.msg"
+- name: Clone Extension-Kit
+  git:
+    repo: https://github.com/Adaptix-Framework/Extension-Kit.git
+    dest: /opt/adaptix_build/Extension-Kit
+    version: main
+    force: yes
 
-- name: Retry cloning Adaptix C2 repository
-  ansible.builtin.git:
-    repo: https://github.com/Adaptix-Framework/AdaptixC2.git
-    dest: /opt/adaptix
-    version: "{{ ludus_adaptix_c2_version }}"
-    single_branch: true
-    force: true
-  become: true
-  when:
-    - git_clone_result is failed
-    - "'fatal: detected dubious ownership in repository' in git_clone_result.msg"
+- name: Install Windows 7 golang support for gopher agent
+  block:
+    - name: Clone go-win7 repository
+      git:
+        repo: https://github.com/Adaptix-Framework/go-win7.git
+        dest: /tmp/go-win7
+        version: main
+        force: yes
 
-- name: Build the client
-  ansible.builtin.import_tasks:
-    file: build_client.yml
-  when: ludus_adaptix_c2_install_client is defined and ludus_adaptix_c2_install_client
+    - name: Move go-win7 to /usr/lib/
+      command: mv /tmp/go-win7 /usr/lib/
+      args:
+        creates: /usr/lib/go-win7
 
-- name: Build the server
-  ansible.builtin.import_tasks:
-    file: build_server.yml
-  when: ludus_adaptix_c2_install_server is defined and ludus_adaptix_c2_install_server
+- name: Build Adaptix Server
+  block:
+    - name: Build server
+      command: make server
+      args:
+        chdir: /opt/adaptix_build/AdaptixC2
+      environment:
+        PATH: "/usr/local/go/bin:{{ ansible_env.PATH }}"
+
+    - name: Copy server files to install directory
+      copy:
+        src: /opt/adaptix_build/AdaptixC2/dist/
+        dest: /opt/adaptix/
+        remote_src: yes
+        mode: preserve
+
+    - name: Make server executable
+      file:
+        path: /opt/adaptix/AdaptixServer
+        mode: '0755'
+  when: ludus_adaptix_c2_install_server
+
+- name: Build Adaptix Client
+  block:
+    - name: Build client
+      command: make client
+      args:
+        chdir: /opt/adaptix_build/AdaptixC2
+      environment:
+        PATH: "/usr/local/go/bin:{{ ansible_env.PATH }}"
+
+    - name: Copy client to install directory
+      copy:
+        src: /opt/adaptix_build/AdaptixC2/dist/AdaptixClient
+        dest: /opt/adaptix/AdaptixClient
+        remote_src: yes
+        mode: '0755'
+
+    - name: Create client symlink
+      file:
+        src: /opt/adaptix/AdaptixClient
+        dest: /usr/local/bin/adaptixclient
+        state: link
+  when: ludus_adaptix_c2_install_client
+
+- name: Generate SSL certificates
+  block:
+    - name: Generate private key
+      command: openssl genpkey -algorithm RSA -out server.rsa.key -aes256 -pass pass:{{ ludus_adaptix_c2_password }}
+      args:
+        chdir: /opt/adaptix
+        creates: /opt/adaptix/server.rsa.key
+
+    - name: Generate certificate
+      command: openssl req -new -x509 -key server.rsa.key -passin pass:{{ ludus_adaptix_c2_password }} -out server.rsa.crt -days 365 -subj "/C=US/ST=State/L=City/O={{ ludus_adaptix_c2_organization_name }}/CN={{ ludus_adaptix_c2_common_name }}" -addext "subjectAltName={{ ludus_adaptix_c2_subject_alt_name_array }}"
+      args:
+        chdir: /opt/adaptix
+        creates: /opt/adaptix/server.rsa.crt
+  when: ludus_adaptix_c2_generate_certificate and ludus_adaptix_c2_install_server
+
+- name: Create default profile
+  copy:
+    content: |
+      {
+        "Teamserver": {
+          "port": {{ ludus_adaptix_c2_port }},
+          "endpoint": "{{ ludus_adaptix_c2_endpoint }}",
+          "password": "{{ ludus_adaptix_c2_password }}",
+          "cert": "server.rsa.crt",
+          "key": "server.rsa.key",
+          "extenders": [
+            "extenders/listener_beacon_http/config.json",
+            "extenders/listener_beacon_smb/config.json",
+            "extenders/listener_beacon_tcp/config.json",
+            "extenders/agent_beacon/config.json",
+            "extenders/listener_gopher_tcp/config.json",
+            "extenders/agent_gopher/config.json"
+          ]
+        },
+        "ServerResponse": {
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html; charset=UTF-8",
+            "Server": "AdaptixC2",
+            "Adaptix Version": "v0.7"
+          },
+          "page": "404page.html"
+        }
+      }
+    dest: /opt/adaptix/profile.json
+    mode: '0644'
+  when: ludus_adaptix_c2_install_server and ludus_adaptix_c2_profile_url == "" and ludus_adaptix_c2_profile_raw == ""
+
+- name: Create custom profile from URL
+  get_url:
+    url: "{{ ludus_adaptix_c2_profile_url }}"
+    dest: /opt/adaptix/profile.json
+    mode: '0644'
+  when: ludus_adaptix_c2_install_server and ludus_adaptix_c2_profile_url != ""
+
+- name: Create custom profile from raw content
+  copy:
+    content: "{{ ludus_adaptix_c2_profile_raw }}"
+    dest: /opt/adaptix/profile.json
+    mode: '0644'
+  when: ludus_adaptix_c2_install_server and ludus_adaptix_c2_profile_raw != ""
+
+- name: Clean up build directory
+  file:
+    path: /opt/adaptix_build
+    state: absent

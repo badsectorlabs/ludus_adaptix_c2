@@ -1,16 +1,16 @@
----
-ludus_adaptix_c2_version: 3af8e10c8c2d7d48e3636f48b0f9c80da4d6015d # 0.5 2024-05-28
-ludus_adaptix_c2_install_server: false # Set this or the one below to true or the role won't do anything!
-ludus_adaptix_c2_install_client: false
-ludus_adaptix_c2_profile_url:
-ludus_adaptix_c2_profile_raw:
-ludus_adaptix_c2_server_args: # -debug can be used here
-ludus_adaptix_c2_go_version: 1.24.3
-# All options below are for the Adaptix GUI clients to connect to the server, not a c2 agent
-ludus_adaptix_c2_port: 4321
-ludus_adaptix_c2_endpoint: /endpoint
-ludus_adaptix_c2_password: pass
-ludus_adaptix_c2_generate_certificate: true
-ludus_adaptix_c2_common_name: localhost
-ludus_adaptix_c2_organization_name: Adaptix C2
-ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
+ludus_adaptix_c2_version: "main" # CHANGED: was commit hash, now main branch for v0.7
+ludus_adaptix_c2_go_version: "1.24.4" # CHANGED: was 1.24.3, now 1.24.4 for v0.7
+
+# ADD ONLY THIS ONE NEW VARIABLE for Qt6 client dependencies:
+ludus_adaptix_c2_client_deps:
+  - gcc
+  - g++
+  - build-essential
+  - make
+  - cmake
+  - mingw-w64
+  - g++-mingw-w64
+  - libssl-dev
+  - qt6-base-dev        # NEW: Required for v0.7
+  - qt6-websockets-dev  # NEW: Required for v0.7
+  - qt6-declarative-dev # NEW: Required for v0.7
