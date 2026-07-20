@@ -14,3 +14,4 @@ ludus_adaptix_c2_generate_certificate: true
 ludus_adaptix_c2_common_name: localhost
 ludus_adaptix_c2_organization_name: Adaptix C2
 ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
+ludus_adaptix_c2_extenders: []

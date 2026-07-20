@@ -34,6 +34,31 @@
   become: true
   when: go_version.rc != 0 or ludus_adaptix_c2_go_version not in go_version.stdout
 
+- name: Ensure extenders directory exists
+  ansible.builtin.file:
+    path: /opt/adaptix/AdaptixServer/extenders
+    state: directory
+    mode: '0755'
+  become: true
+  when: ludus_adaptix_c2_extenders | length > 0
+
+- name: Git clone extenders repo
+  ansible.builtin.git:
+    repo: "{{ item }}"
+    dest: "/opt/adaptix/AdaptixServer/extenders/{{ item | basename | regex_replace('\\.git$', '') }}"
+  loop: "{{ ludus_adaptix_c2_extenders }}"
+  become: true
+  when: ludus_adaptix_c2_extenders | length > 0
+
+- name: Add cloned extender config entries to profile.yaml
+  ansible.builtin.lineinfile:
+    path: /opt/adaptix/AdaptixServer/profile.yaml
+    line: "    - \"extenders/{{ item | basename | regex_replace('\\.git$', '') }}/config.yaml\""
+    insertbefore: '^  axscripts:'
+  loop: "{{ ludus_adaptix_c2_extenders }}"
+  become: true
+  when: ludus_adaptix_c2_extenders | length > 0
+
 - name: Build the server
   ansible.builtin.command:
     cmd: make server
