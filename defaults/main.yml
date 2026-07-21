@@ -5,7 +5,7 @@ ludus_adaptix_c2_install_client: false
 ludus_adaptix_c2_profile_url:
 ludus_adaptix_c2_profile_raw:
 ludus_adaptix_c2_server_args: # -debug can be used here
-ludus_adaptix_c2_go_version: 1.24.3
+ludus_adaptix_c2_go_version: 1.25.4
 # All options below are for the Adaptix GUI clients to connect to the server, not a c2 agent
 ludus_adaptix_c2_port: 4321
 ludus_adaptix_c2_endpoint: /endpoint
