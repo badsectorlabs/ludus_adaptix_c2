@@ -5,6 +5,7 @@ ludus_adaptix_c2_install_client: false
 ludus_adaptix_c2_profile_url:
 ludus_adaptix_c2_profile_raw:
 ludus_adaptix_c2_server_args: # -debug can be used here
+ludus_adaptix_c2_memory_deny_write_execute: false
 ludus_adaptix_c2_go_version: 1.25.4
 # All options below are for the Adaptix GUI clients to connect to the server, not a c2 agent
 ludus_adaptix_c2_port: 4321
@@ -14,4 +15,7 @@ ludus_adaptix_c2_generate_certificate: true
 ludus_adaptix_c2_common_name: localhost
 ludus_adaptix_c2_organization_name: Adaptix C2
 ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
+ludus_adaptix_c2_operators:
+  operator1: pass1
+  operator2: pass2
 ludus_adaptix_c2_extenders: []

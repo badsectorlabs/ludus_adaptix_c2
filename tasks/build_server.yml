@@ -45,17 +45,24 @@
 - name: Git clone extenders repo
   ansible.builtin.git:
     repo: "{{ item }}"
-    dest: "/opt/adaptix/AdaptixServer/extenders/{{ item | basename | regex_replace('\\.git$', '') }}"
+    dest: "/opt/adaptix/AdaptixServer/extenders/{{ item | basename | regex_replace('[.]git$', '') }}"
   loop: "{{ ludus_adaptix_c2_extenders }}"
   become: true
   when: ludus_adaptix_c2_extenders | length > 0
 
-- name: Add cloned extender config entries to profile.yaml
-  ansible.builtin.lineinfile:
-    path: /opt/adaptix/AdaptixServer/profile.yaml
-    line: "    - \"extenders/{{ item | basename | regex_replace('\\.git$', '') }}/config.yaml\""
-    insertbefore: '^  axscripts:'
+- name: Run go work use to ensure all modules are included in the build
+  ansible.builtin.command:
+    cmd: |
+      go work use ./extenders/{{ item | basename | regex_replace('[.]git$', '') }}
+    chdir: /opt/adaptix/AdaptixServer
+  become: true
   loop: "{{ ludus_adaptix_c2_extenders }}"
+  when: ludus_adaptix_c2_extenders | length > 0
+
+- name: Run go work sync after cloning all extenders
+  ansible.builtin.command:
+    cmd: go work sync
+    chdir: /opt/adaptix/AdaptixServer
   become: true
   when: ludus_adaptix_c2_extenders | length > 0
 
@@ -124,8 +131,8 @@
 
 - name: Create the profile file for the server from template
   ansible.builtin.template:
-    src: default-profile.json.j2
-    dest: /opt/adaptix/profile.json
+    src: default-profile.yaml.j2
+    dest: /opt/adaptix/dist/profile.yaml
     mode: '0644'
   become: true
   when:
@@ -135,7 +142,7 @@
 - name: Download the profile file for the server from URL
   ansible.builtin.get_url:
     url: "{{ ludus_adaptix_c2_profile_url }}"
-    dest: /opt/adaptix/profile.json
+    dest: /opt/adaptix/dist/profile.yaml
     mode: '0644'
   become: true
   when:
@@ -145,12 +152,21 @@
 - name: Create the profile file for the server from raw data
   ansible.builtin.copy:
     content: "{{ ludus_adaptix_c2_profile_raw }}"
-    dest: /opt/adaptix/profile.json
+    dest: /opt/adaptix/dist/profile.yaml
     mode: '0644'
   become: true
   when:
     - ludus_adaptix_c2_profile_url is not defined or ludus_adaptix_c2_profile_url is none
     - ludus_adaptix_c2_profile_raw is defined and ludus_adaptix_c2_profile_raw is not none
+
+- name: Add cloned extender config entries to profile.yaml
+  ansible.builtin.lineinfile:
+    path: /opt/adaptix/dist/profile.yaml
+    line: "    - \"/opt/adaptix/dist/extenders/{{ item | basename | regex_replace('[.]git$', '') }}/config.yaml\""
+    insertbefore: '^  axscripts:'
+  loop: "{{ ludus_adaptix_c2_extenders }}"
+  become: true
+  when: ludus_adaptix_c2_extenders | length > 0
 
 - name: Create the 404 page for the server
   ansible.builtin.template:
