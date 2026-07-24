@@ -7,6 +7,7 @@ ludus_adaptix_c2_profile_raw:
 ludus_adaptix_c2_server_args: # -debug can be used here
 ludus_adaptix_c2_memory_deny_write_execute: false
 ludus_adaptix_c2_go_version: 1.25.4
+
 # All options below are for the Adaptix GUI clients to connect to the server, not a c2 agent
 ludus_adaptix_c2_port: 4321
 ludus_adaptix_c2_endpoint: /endpoint
@@ -18,4 +19,14 @@ ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
 ludus_adaptix_c2_operators:
   operator1: pass1
   operator2: pass2
+
+# Exemple
+# ludus_adaptix_c2_extenders:
+#   - https://github.com/user/MyExtender.git
 ludus_adaptix_c2_extenders: []
+
+# Exemple : 
+# ludus_adaptix_c2_axscripts:
+#   - url: https://github.com/Adaptix-Framework/Extension-Kit.git
+#     ax_name: extension-kit.axs
+ludus_adaptix_c2_axscripts: []
