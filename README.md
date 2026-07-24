@@ -18,21 +18,30 @@ None.
 
 Available variables are listed below, along with default values (see `defaults/main.yml`):
 
-    ludus_adaptix_c2_version: 3af8e10c8c2d7d48e3636f48b0f9c80da4d6015d # 0.5 2024-05-28
-    ludus_adaptix_c2_install_server: false # Set this or the one below to true or the role won't do anything!
-    ludus_adaptix_c2_install_client: false
-    ludus_adaptix_c2_profile_url:
-    ludus_adaptix_c2_profile_raw:
-    ludus_adaptix_c2_server_args: # -debug can be used here
-    ludus_adaptix_c2_go_version: 1.24.3
-    # All options below are for the Adaptix GUI clients to connect to the server, not a c2 agent
-    ludus_adaptix_c2_port: 4321
-    ludus_adaptix_c2_endpoint: /endpoint
-    ludus_adaptix_c2_password: pass
-    ludus_adaptix_c2_generate_certificate: true
-    ludus_adaptix_c2_common_name: localhost
-    ludus_adaptix_c2_organization_name: Adaptix C2
-    ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
+```yaml
+  ludus_adaptix_c2_version: a4b80bf370f704d6843e69433bfb5c06274f57df # 1.2 21-07-2026
+  ludus_adaptix_c2_install_server: false # Set this or the one below to true or the role won't do anything!
+  ludus_adaptix_c2_install_client: false
+  ludus_adaptix_c2_profile_url:
+  ludus_adaptix_c2_profile_raw:
+  ludus_adaptix_c2_server_args: # -debug can be used here
+  ludus_adaptix_c2_memory_deny_write_execute: false
+  ludus_adaptix_c2_go_version: 1.25.4
+  ludus_adaptix_c2_port: 4321
+  ludus_adaptix_c2_endpoint: /endpoint
+  ludus_adaptix_c2_password: pass
+  ludus_adaptix_c2_generate_certificate: true
+  ludus_adaptix_c2_common_name: localhost
+  ludus_adaptix_c2_organization_name: Adaptix C2
+  ludus_adaptix_c2_subject_alt_name_array: "DNS:localhost,DNS:127.0.0.1,DNS:::1"
+  ludus_adaptix_c2_operators:
+    operator1: pass1
+  ludus_adaptix_c2_extenders: 
+    - https://github.com/JohnDoe/MyExtender.git
+  ludus_adaptix_c2_axscripts:
+    - url: https://github.com/Adaptix-Framework/Extension-Kit.git
+      ax_name: extension-kit.axs
+```
 
 ## Dependencies
 
